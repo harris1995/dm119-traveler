@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DM119 Turbofan — Build &amp; Inspection Traveler</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap');
+
+  :root{
+    --ink:#10130f;
+    --paper:#f4f1e8;
+    --panel:#fbfaf4;
+    --line:#cfc9b6;
+    --olive:#3a4a2f;
+    --olive-2:#566b41;
+    --rust:#9c4221;
+    --amber:#b7791f;
+    --steel:#2c5d6b;
+    --green-go:#2f6b34;
+    --red-stop:#a02a1f;
+    --shadow:0 1px 0 rgba(0,0,0,.04), 0 12px 30px -16px rgba(16,19,15,.4);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:
+      radial-gradient(circle at 12% 8%, rgba(86,107,65,.06), transparent 40%),
+      radial-gradient(circle at 88% 92%, rgba(156,66,33,.05), transparent 45%),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Archivo',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 90px}
+
+  /* ===== Document header ===== */
+  .doc-head{
+    border:2px solid var(--ink);
+    background:var(--panel);
+    box-shadow:var(--shadow);
+    position:relative;
+    overflow:hidden;
+  }
+  .doc-head::before{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(135deg,transparent 0 11px,rgba(58,74,47,.05) 11px 13px);
+    pointer-events:none;
+  }
+  .dh-top{
+    display:flex;justify-content:space-between;align-items:stretch;
+    border-bottom:2px solid var(--ink);
+  }
+  .dh-title{padding:16px 20px;}
+  .dh-kicker{
+    font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.28em;
+    text-transform:uppercase;color:var(--olive-2);font-weight:600;
+  }
+  .dh-title h1{
+    font-family:'Fraunces',serif;font-weight:600;
+    font-size:clamp(22px,3.6vw,34px);margin:2px 0 0;line-height:1.05;
+  }
+  .dh-sub{font-size:12.5px;color:#5a5746;margin-top:5px;max-width:46ch}
+  .dh-meta{
+    border-left:2px solid var(--ink);
+    display:grid;grid-template-columns:1fr 1fr;min-width:280px;
+    font-family:'Spline Sans Mono',monospace;font-size:10.5px;
+  }
+  .dh-meta div{padding:8px 12px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);}
+  .dh-meta div:nth-child(2n){border-right:none}
+  .dh-meta b{display:block;font-size:8.5px;letter-spacing:.18em;color:#857f6a;text-transform:uppercase;font-weight:600}
+  .dh-meta span{font-weight:600;color:var(--ink);font-size:12px}
+
+  /* identity bar */
+  .id-bar{display:flex;flex-wrap:wrap;gap:10px;padding:12px 20px;align-items:center}
+  .id-field{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
+  .id-field label{font-family:'Spline Sans Mono',monospace;font-size:9.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:#857f6a}
+  .id-field input{
+    border:none;border-bottom:1.5px solid var(--ink);background:transparent;
+    font-family:'Spline Sans Mono',monospace;font-size:12px;font-weight:600;color:var(--ink);
+    padding:2px 4px;min-width:120px;
+  }
+  .id-field input:focus{outline:none;background:rgba(183,121,31,.1)}
+
+  /* ===== progress / FOD bar ===== */
+  .status-strip{
+    display:grid;grid-template-columns:1fr auto auto auto;gap:12px;align-items:center;
+    margin-top:18px;border:2px solid var(--ink);background:var(--panel);
+    padding:12px 16px;box-shadow:var(--shadow);
+  }
+  .prog-label{font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+  .prog-track{height:12px;border:1.5px solid var(--ink);background:#e7e3d4;margin-top:6px;position:relative}
+  .prog-fill{height:100%;background:repeating-linear-gradient(45deg,var(--olive) 0 8px,var(--olive-2) 8px 16px);width:0;transition:width .4s ease}
+  .pill{
+    font-family:'Spline Sans Mono',monospace;font-size:11px;font-weight:600;
+    padding:7px 12px;border:1.5px solid var(--ink);text-align:center;white-space:nowrap;
+    text-transform:uppercase;letter-spacing:.06em;
+  }
+  .pill b{display:block;font-size:16px;letter-spacing:0}
+  .pill.fod-clear{background:#dff0d8;color:var(--green-go)}
+  .pill.fod-open{background:#f6dcd8;color:var(--red-stop)}
+
+  /* ===== phase tabs ===== */
+  .tabs{display:flex;flex-wrap:wrap;gap:0;margin-top:22px;border-bottom:2px solid var(--ink)}
+  .tab{
+    font-family:'Spline Sans Mono',monospace;font-size:11.5px;font-weight:600;
+    text-transform:uppercase;letter-spacing:.08em;
+    padding:10px 15px;border:2px solid var(--ink);border-bottom:none;background:#e7e3d4;
+    cursor:pointer;margin-right:4px;position:relative;top:2px;color:#6c6750;
+  }
+  .tab[aria-selected="true"]{background:var(--panel);color:var(--ink);top:0;padding-bottom:12px}
+  .tab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b9b4a0;margin-right:6px;vertical-align:middle}
+  .tab[data-done="1"] .dot{background:var(--green-go)}
+
+  /* ===== step cards ===== */
+  .phase{display:none;padding-top:22px}
+  .phase.active{display:block;animation:fade .35s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .phase-intro{
+    border-left:4px solid var(--olive);padding:4px 0 4px 16px;margin-bottom:18px;
+  }
+  .phase-intro h2{font-family:'Fraunces',serif;font-weight:600;font-size:22px;margin:0}
+  .phase-intro p{margin:4px 0 0;font-size:13px;color:#5a5746;max-width:70ch}
+
+  .card{
+    border:2px solid var(--ink);background:var(--panel);margin-bottom:14px;
+    box-shadow:var(--shadow);overflow:hidden;
+  }
+  .card.done{background:#f3f6ee}
+  .card-head{
+    display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;
+    padding:13px 16px;cursor:pointer;
+  }
+  .step-no{
+    font-family:'Spline Sans Mono',monospace;font-weight:600;font-size:13px;
+    background:var(--ink);color:var(--paper);padding:6px 9px;letter-spacing:.04em;
+  }
+  .card.done .step-no{background:var(--green-go)}
+  .step-title{font-weight:700;font-size:15px}
+  .step-title small{display:block;font-weight:500;color:#6c6750;font-size:11.5px;
+    font-family:'Spline Sans Mono',monospace;letter-spacing:.02em;margin-top:1px}
+  .chk{
+    width:26px;height:26px;border:2px solid var(--ink);background:var(--panel);
+    cursor:pointer;display:grid;place-items:center;font-size:16px;color:transparent;flex:none;
+  }
+  .card.done .chk{background:var(--green-go);color:#fff;border-color:var(--green-go)}
+
+  .card-body{display:none;padding:0 16px 16px;border-top:1px dashed var(--line)}
+  .card.open .card-body{display:block}
+  .specs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .spec{
+    font-family:'Spline Sans Mono',monospace;font-size:11px;font-weight:600;
+    border:1.5px solid var(--line);padding:5px 9px;background:#fff;display:flex;gap:6px;align-items:center;
+  }
+  .spec b{color:#857f6a;font-weight:600;text-transform:uppercase;font-size:9px;letter-spacing:.1em}
+  .spec.torque{border-color:var(--amber);background:#fdf6e7}
+  .spec.part{border-color:var(--steel);background:#eef5f7}
+  .gates{display:grid;gap:7px;margin-top:6px}
+  .gate{
+    display:flex;align-items:flex-start;gap:9px;font-size:13px;padding:8px 10px;
+    border:1.5px solid var(--line);background:#fff;cursor:pointer;
+  }
+  .gate .gbox{width:18px;height:18px;border:2px solid var(--ink);flex:none;display:grid;place-items:center;
+    font-size:12px;color:transparent;margin-top:1px}
+  .gate.checked .gbox{background:var(--steel);color:#fff;border-color:var(--steel)}
+  .gate.fod{border-color:var(--rust)}
+  .gate.fod .gbox{border-color:var(--rust)}
+  .gate.fod.checked .gbox{background:var(--rust);border-color:var(--rust)}
+  .gate .glab b{font-family:'Spline Sans Mono',monospace;font-size:9px;letter-spacing:.12em;
+    text-transform:uppercase;color:#857f6a;display:block}
+
+  /* ===== inspection (teardown) rows ===== */
+  .insp-row{
+    border:1.5px solid var(--line);background:#fff;margin-bottom:8px;padding:11px 13px;
+  }
+  .insp-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .insp-name{font-weight:700;font-size:14px}
+  .insp-name small{font-family:'Spline Sans Mono',monospace;color:#857f6a;font-weight:500;font-size:11px}
+  .cond-set{display:flex;gap:4px}
+  .cond{
+    font-family:'Spline Sans Mono',monospace;font-size:10.5px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.04em;padding:5px 9px;border:1.5px solid var(--ink);background:#fff;cursor:pointer;color:#6c6750
+  }
+  .cond[aria-pressed="true"][data-v="serviceable"]{background:#dff0d8;color:var(--green-go);border-color:var(--green-go)}
+  .cond[aria-pressed="true"][data-v="monitor"]{background:#fbf0d8;color:var(--amber);border-color:var(--amber)}
+  .cond[aria-pressed="true"][data-v="reject"]{background:#f6dcd8;color:var(--red-stop);border-color:var(--red-stop)}
+  .insp-note{margin-top:9px;width:100%;border:1.5px solid var(--line);background:#fbfaf4;
+    font-family:'Archivo',sans-serif;font-size:12.5px;padding:7px 9px;resize:vertical;min-height:38px}
+  .insp-note:focus{outline:none;border-color:var(--steel)}
+  .insp-note::placeholder{color:#a8a290}
+
+  /* sign-off + export */
+  .signoff{
+    margin-top:28px;border:2px solid var(--ink);background:var(--panel);box-shadow:var(--shadow);
+    padding:18px 20px;
+  }
+  .signoff h3{font-family:'Fraunces',serif;font-weight:600;font-size:19px;margin:0 0 4px}
+  .signoff p{font-size:13px;color:#5a5746;margin:0 0 14px;max-width:72ch}
+  .btns{display:flex;gap:10px;flex-wrap:wrap}
+  button.act{
+    font-family:'Spline Sans Mono',monospace;font-weight:600;font-size:12px;letter-spacing:.06em;
+    text-transform:uppercase;padding:11px 18px;border:2px solid var(--ink);cursor:pointer;
+    background:var(--ink);color:var(--paper);
+  }
+  button.act.ghost{background:transparent;color:var(--ink)}
+  button.act:active{transform:translateY(1px)}
+  .disc-banner{
+    margin-top:14px;border:2px solid var(--rust);background:#f9e7e1;padding:11px 14px;
+    font-size:12.5px;display:none;
+  }
+  .disc-banner.show{display:block}
+  .disc-banner b{font-family:'Spline Sans Mono',monospace;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+
+  .foot{margin-top:26px;font-family:'Spline Sans Mono',monospace;font-size:10px;color:#857f6a;
+    text-align:center;letter-spacing:.1em;text-transform:uppercase}
+  @media(max-width:720px){
+    .dh-top{flex-direction:column}.dh-meta{border-left:none;border-top:2px solid var(--ink)}
+    .status-strip{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===================== DOC HEADER ===================== -->
+  <div class="doc-head">
+    <div class="dh-top">
+      <div class="dh-title">
+        <div class="dh-kicker">Aerospace Assembly Lab · LWTech</div>
+        <h1>Turbofan Build &amp; Inspection Traveler</h1>
+        <div class="dh-sub">Teching DM119 dual-spool high-bypass turbofan core model. This traveler controls assembly sequence, torque application, FOD discipline, and teardown inspection per shop-floor practice.</div>
+      </div>
+      <div class="dh-meta">
+        <div><b>Doc No.</b><span>TRV-DM119-01</span></div>
+        <div><b>Rev</b><span>A</span></div>
+        <div><b>Kit P/N</b><span>DM119-4</span></div>
+        <div><b>Sheet</b><span id="sheetCount">1 of 4</span></div>
+      </div>
+    </div>
+    <div class="id-bar">
+      <div class="id-field"><label>Technician</label><input id="techName" placeholder="name"></div>
+      <div class="id-field"><label>Team</label><input placeholder="team / lead"></div>
+      <div class="id-field"><label>Date</label><input id="dateField" placeholder="yyyy-mm-dd"></div>
+      <div class="id-field"><label>Workstation</label><input placeholder="bench #"></div>
+    </div>
+  </div>
+
+  <!-- ===================== STATUS STRIP ===================== -->
+  <div class="status-strip">
+    <div>
+      <div class="prog-label">Assembly completion</div>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </div>
+    <div class="pill"><b id="stepCount">0/0</b>steps</div>
+    <div class="pill" id="torquePill"><b id="torqueCount">0/0</b>torque</div>
+    <div class="pill fod-clear" id="fodPill"><b id="fodState">CLEAR</b>FOD status</div>
+  </div>
+
+  <!-- ===================== TABS ===================== -->
+  <div class="tabs" id="tabs"></div>
+
+  <!-- ===================== PHASES ===================== -->
+  <div id="phases"></div>
+
+  <!-- ===================== SIGN-OFF ===================== -->
+  <div class="signoff">
+    <h3>Final FOD check &amp; sign-off</h3>
+    <p>A traveler cannot be closed with an open FOD gate or an unresolved teardown discrepancy. Use Export to generate a clean text record for the lab report (Part 4 deliverable) — this is the traceability artifact a real shop would archive.</p>
+    <div class="btns">
+      <button class="act" onclick="exportRecord()">Export traveler record</button>
+      <button class="act" onclick="saveToServer()" id="saveBtn">Save to server</button>
+      <button class="act ghost" onclick="openInstructor()">Instructor: view saved</button>
+      <button class="act ghost" onclick="resetAll()">Reset traveler</button>
+    </div>
+    <div class="disc-banner" id="discBanner"></div>
+    <div id="serverMsg" style="margin-top:12px;font-family:'Spline Sans Mono',monospace;font-size:12px;"></div>
+  </div>
+
+  <!-- ===================== INSTRUCTOR PANEL ===================== -->
+  <div class="signoff" id="instructorPanel" style="display:none">
+    <h3>Saved travelers</h3>
+    <p>Every traveler saved to the server appears here, newest first. This is the traceability layer — a record an instructor (or a real QA lead) can pull up later by technician, team, FOD status, and discrepancy count.</p>
+    <div id="travelerList" style="margin-top:6px"></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="act ghost" onclick="closeInstructor()">Close</button>
+    </div>
+  </div>
+
+  <div class="foot">Traveler is the proof. Tool control + torque + FOD = airworthiness mindset.</div>
+</div>
+
+<script>
+/* ---------- Real data drawn from the DM119 manual structure ---------- */
+const DATA = [
+  {
+    id:"fan", code:"P1", name:"Fan Assembly", flow:"Low-pressure spool inlet",
+    intro:"Build the fan module first: blades seat individually into the disc, then the pressure plate locks the set. Sequence matters — an out-of-order blade prevents the plate from seating flat.",
+    steps:[
+      {no:"1.1", t:"Inspect fan disc & blade set", sub:"Inspect components for damage / defects", parts:["Fan disc","Blade set 090"], gates:[{t:"No nicks, burrs, or cracks on blade roots",fod:false},{t:"Blade count verified against parts list",fod:false}]},
+      {no:"1.4", t:"Seat fan blades in sequence", sub:"Assemble blades 090 one by one", parts:["090 ×blades"], gates:[{t:"Each blade fully seated, no rock",fod:false},{t:"Loose hardware controlled on mat",fod:true}]},
+      {no:"1.5", t:"Install fan pressure plate", sub:"Assemble fan plate 033", parts:["033"], gates:[{t:"Plate seats flat, no gap",fod:false}]},
+      {no:"1.6", t:"Torque pressure-plate screws", sub:"Assemble pressure plate screws 124", torque:"Snug + 1/4 turn, even cross-pattern", parts:["124 ×screws"], gates:[{t:"Cross-pattern tightening used",fod:false},{t:"Torque stripe applied (witness mark)",fod:false},{t:"Driver returned to shadow board",fod:true}]},
+      {no:"1.8", t:"Complete fan assembly", sub:"Verify fan module turns freely", gates:[{t:"Fan rotates freely, no contact",fod:false},{t:"FOD sweep of work area",fod:true}]},
+    ]
+  },
+  {
+    id:"core", code:"P2", name:"Compressor Core", flow:"LP comp · intermediate case · HP comp",
+    intro:"Stack the rotating core: low-pressure compressor, intermediate case, then high-pressure compressor. Each stage indexes to the next — dry-fit before fastening.",
+    steps:[
+      {no:"2.1", t:"Inspect LP compressor stage", sub:"Low-pressure compressor", parts:["LP rotor","LP stator"], gates:[{t:"Vanes undamaged, free of debris",fod:false}]},
+      {no:"2.3", t:"Index intermediate case", sub:"Intermediate case alignment", parts:["Intermediate case"], gates:[{t:"Locating pin / keyway aligned",fod:false},{t:"No pinched hardware in split line",fod:true}]},
+      {no:"2.5", t:"Install HP compressor stack", sub:"High-pressure compressor", parts:["HP rotor stages"], gates:[{t:"Stage order correct (low→high)",fod:false},{t:"Shaft turns by hand smoothly",fod:false}]},
+      {no:"2.7", t:"Torque core case fasteners", sub:"Secure compressor casing", torque:"Even cross-pattern, hand-snug", parts:["Case screws"], gates:[{t:"Cross-pattern, no over-torque",fod:false},{t:"Witness marks applied",fod:false},{t:"Tools returned, count verified",fod:true}]},
+    ]
+  },
+  {
+    id:"hot", code:"P3", name:"Combustor & Turbine", flow:"Hot section",
+    intro:"The hot section: combustor liner then turbine assembly. This is where alignment and FOD control are most critical — any debris here would be catastrophic in a real engine.",
+    steps:[
+      {no:"3.1", t:"Inspect & install combustor", sub:"Combustor liner", parts:["Combustor"], gates:[{t:"Liner clean, no foreign material",fod:true},{t:"Orientation matches drawing",fod:false}]},
+      {no:"3.3", t:"Install turbine assembly", sub:"Turbine rotor + nozzle guide", parts:["Turbine rotor","Nozzle guide vanes"], gates:[{t:"Turbine indexes to core shaft",fod:false},{t:"Rotor turns freely with core",fod:false}]},
+      {no:"3.5", t:"Torque hot-section joint", sub:"Secure turbine to core", torque:"Hand-snug, cross-pattern", parts:["Joint screws"], gates:[{t:"Cross-pattern tightening",fod:false},{t:"Witness marks applied",fod:false},{t:"FOD sweep before nozzle close-out",fod:true}]},
+    ]
+  },
+  {
+    id:"nozzle", code:"P4", name:"Exhaust & Close-Out", flow:"Exhaust nozzle + final",
+    intro:"Final close-out: exhaust nozzle and tail cone, then full-engine turn-over check and a complete FOD sweep before the traveler can be signed.",
+    steps:[
+      {no:"4.1", t:"Install exhaust nozzle & tail cone", sub:"Exhaust nozzle", parts:["Exhaust nozzle","Tail cone"], gates:[{t:"Nozzle seated and secured",fod:false}]},
+      {no:"4.3", t:"Full-engine rotation check", sub:"Spin core end-to-end", gates:[{t:"Whole core rotates as one, no bind",fod:false},{t:"No rubbing / contact noise",fod:false}]},
+      {no:"4.5", t:"Final FOD & cleanup", sub:"Workstation close-out", gates:[{t:"All tools returned to dedicated places",fod:true},{t:"Bench & area cleaned",fod:true},{t:"PPE worn throughout (safety glasses)",fod:false},{t:"Hardware count reconciled — zero loose",fod:true}]},
+    ]
+  },
+];
+
+/* teardown inspection items (Part 3) */
+const TEARDOWN = [
+  {n:"Fan blades", s:"090 set"},
+  {n:"Fan pressure plate", s:"033"},
+  {n:"Plate screws", s:"124"},
+  {n:"LP compressor stage", s:"P2"},
+  {n:"Intermediate case", s:"P2"},
+  {n:"HP compressor stack", s:"P2"},
+  {n:"Combustor liner", s:"P3"},
+  {n:"Turbine rotor / NGV", s:"P3"},
+  {n:"Core case fasteners", s:"reuse check"},
+  {n:"Exhaust nozzle", s:"P4"},
+];
+
+/* ---------- state ---------- */
+const state = { steps:{}, gates:{}, teardown:{} };
+
+/* ---------- build tabs + phases ---------- */
+const tabsEl = document.getElementById('tabs');
+const phasesEl = document.getElementById('phases');
+
+DATA.forEach((ph, i)=>{
+  const tab = document.createElement('button');
+  tab.className='tab'; tab.setAttribute('role','tab');
+  tab.setAttribute('aria-selected', i===0?'true':'false');
+  tab.dataset.idx=i; tab.dataset.done="0";
+  tab.innerHTML=`<span class="dot"></span>${ph.code} · ${ph.name}`;
+  tab.onclick=()=>selectTab(i);
+  tabsEl.appendChild(tab);
+});
+/* teardown tab */
+const tdTab=document.createElement('button');
+tdTab.className='tab';tdTab.dataset.idx=DATA.length;tdTab.dataset.done="0";
+tdTab.innerHTML=`<span class="dot"></span>P5 · Teardown Inspection`;
+tdTab.onclick=()=>selectTab(DATA.length);
+tabsEl.appendChild(tdTab);
+
+DATA.forEach((ph,pi)=>{
+  const sec=document.createElement('div');
+  sec.className='phase'+(pi===0?' active':'');
+  sec.dataset.idx=pi;
+  sec.innerHTML=`<div class="phase-intro"><h2>${ph.code} · ${ph.name}</h2><p>${ph.intro}</p></div>`;
+  ph.steps.forEach((st,si)=>{
+    const key=`${pi}-${si}`;
+    const card=document.createElement('div');card.className='card';card.dataset.key=key;
+    let specHtml='';
+    if(st.parts) st.parts.forEach(p=>specHtml+=`<span class="spec part"><b>Part</b> ${p}</span>`);
+    if(st.torque) specHtml+=`<span class="spec torque"><b>Torque</b> ${st.torque}</span>`;
+    let gateHtml='';
+    st.gates.forEach((g,gi)=>{
+      const gkey=`${key}-${gi}`;
+      gateHtml+=`<div class="gate ${g.fod?'fod':''}" data-gkey="${gkey}" data-fod="${g.fod?1:0}">
+        <span class="gbox">✓</span>
+        <span class="glab">${g.fod?'<b>FOD / Tool control</b>':'<b>Verify</b>'}${g.t}</span></div>`;
+    });
+    card.innerHTML=`
+      <div class="card-head">
+        <span class="step-no">${st.no}</span>
+        <span class="step-title">${st.t}<small>${st.sub}</small></span>
+        <span class="chk" title="Mark step complete">✓</span>
+      </div>
+      <div class="card-body">
+        <div class="specs">${specHtml||'<span class="spec"><b>No</b> fasteners this step</span>'}</div>
+        <div class="gates">${gateHtml}</div>
+      </div>`;
+    /* expand on head click (but not on the chk box) */
+    card.querySelector('.card-head').addEventListener('click',e=>{
+      if(e.target.classList.contains('chk'))return;
+      card.classList.toggle('open');
+    });
+    card.querySelector('.chk').addEventListener('click',()=>toggleStep(key,card));
+    card.querySelectorAll('.gate').forEach(g=>{
+      g.addEventListener('click',()=>{
+        g.classList.toggle('checked');
+        state.gates[g.dataset.gkey]=g.classList.contains('checked');
+        recompute();
+      });
+    });
+    sec.appendChild(card);
+  });
+  phasesEl.appendChild(sec);
+});
+
+/* teardown phase */
+const td=document.createElement('div');td.className='phase';td.dataset.idx=DATA.length;
+td.innerHTML=`<div class="phase-intro"><h2>P5 · Teardown Inspection Log</h2>
+  <p>After instructor verification, disassemble in reverse and grade each component. Any <b>Reject</b> is a discrepancy that blocks sign-off — exactly how a real inspection record gates a part from going back into service.</p></div>`;
+TEARDOWN.forEach((it,ti)=>{
+  const row=document.createElement('div');row.className='insp-row';
+  row.innerHTML=`
+    <div class="insp-top">
+      <div class="insp-name">${it.n} <small>(${it.s})</small></div>
+      <div class="cond-set" data-ti="${ti}">
+        <button class="cond" data-v="serviceable" aria-pressed="false">Serviceable</button>
+        <button class="cond" data-v="monitor" aria-pressed="false">Monitor</button>
+        <button class="cond" data-v="reject" aria-pressed="false">Reject</button>
+      </div>
+    </div>
+    <textarea class="insp-note" data-ti="${ti}" placeholder="Findings — wear, scratches, misalignment, improper fit…"></textarea>`;
+  row.querySelectorAll('.cond').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      row.querySelectorAll('.cond').forEach(b=>b.setAttribute('aria-pressed','false'));
+      btn.setAttribute('aria-pressed','true');
+      state.teardown[ti]={cond:btn.dataset.v, note:row.querySelector('.insp-note').value};
+      recompute();
+    });
+  });
+  row.querySelector('.insp-note').addEventListener('input',e=>{
+    if(state.teardown[ti])state.teardown[ti].note=e.target.value;
+  });
+  td.appendChild(row);
+});
+phasesEl.appendChild(td);
+
+/* ---------- behaviour ---------- */
+function selectTab(i){
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t.dataset.idx==i?'true':'false'));
+  document.querySelectorAll('.phase').forEach(p=>p.classList.toggle('active', p.dataset.idx==i));
+  const total=DATA.length+1;
+  document.getElementById('sheetCount').textContent=`${(+i)+1} of ${total}`;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function toggleStep(key,card){
+  state.steps[key]=!state.steps[key];
+  card.classList.toggle('done',state.steps[key]);
+  if(state.steps[key])card.classList.add('open');
+  recompute();
+}
+function recompute(){
+  let totalSteps=0,doneSteps=0,torqueTotal=0,torqueDone=0,fodOpen=0;
+  DATA.forEach((ph,pi)=>{
+    let phaseDone=true;
+    ph.steps.forEach((st,si)=>{
+      totalSteps++;
+      const key=`${pi}-${si}`;
+      if(state.steps[key])doneSteps++; else phaseDone=false;
+      if(st.torque){torqueTotal++; if(state.steps[key])torqueDone++;}
+      st.gates.forEach((g,gi)=>{
+        if(g.fod && !state.gates[`${key}-${gi}`]) fodOpen++;
+      });
+    });
+    const tab=document.querySelector(`.tab[data-idx="${pi}"]`);
+    tab.dataset.done=phaseDone?"1":"0";
+  });
+  document.getElementById('stepCount').textContent=`${doneSteps}/${totalSteps}`;
+  document.getElementById('torqueCount').textContent=`${torqueDone}/${torqueTotal}`;
+  document.getElementById('progFill').style.width=(totalSteps?doneSteps/totalSteps*100:0)+'%';
+  const fodPill=document.getElementById('fodPill');
+  if(fodOpen>0){fodPill.className='pill fod-open';document.getElementById('fodState').textContent=fodOpen+' OPEN';}
+  else{fodPill.className='pill fod-clear';document.getElementById('fodState').textContent='CLEAR';}
+}
+function gatherDiscrepancies(){
+  const d=[];
+  let fodOpen=0;
+  DATA.forEach((ph,pi)=>ph.steps.forEach((st,si)=>st.gates.forEach((g,gi)=>{
+    if(g.fod && !state.gates[`${pi}-${si}-${gi}`]) fodOpen++;
+  })));
+  if(fodOpen)d.push(`${fodOpen} open FOD / tool-control gate(s)`);
+  Object.entries(state.teardown).forEach(([ti,v])=>{
+    if(v.cond==='reject')d.push(`REJECT: ${TEARDOWN[ti].n} — ${v.note||'no note'}`);
+    if(v.cond==='monitor')d.push(`MONITOR: ${TEARDOWN[ti].n} — ${v.note||'no note'}`);
+  });
+  return d;
+}
+function exportRecord(){
+  const disc=gatherDiscrepancies();
+  const banner=document.getElementById('discBanner');
+  const fodReject=disc.filter(x=>x.startsWith('REJECT')||x.includes('FOD'));
+  if(fodReject.length){
+    banner.className='disc-banner show';
+    banner.innerHTML=`<b>Sign-off blocked</b><br>${fodReject.join('<br>')}`;
+  }else{
+    banner.className='disc-banner';
+  }
+  /* build text record */
+  const name=document.getElementById('techName').value||'________';
+  const date=document.getElementById('dateField').value||'________';
+  let txt=`DM119 TURBOFAN — BUILD & INSPECTION TRAVELER\nDoc TRV-DM119-01 Rev A\nTechnician: ${name}   Date: ${date}\n${'='.repeat(52)}\n\n`;
+  DATA.forEach((ph,pi)=>{
+    txt+=`${ph.code} · ${ph.name.toUpperCase()} (${ph.flow})\n`;
+    ph.steps.forEach((st,si)=>{
+      const done=state.steps[`${pi}-${si}`]?'[x]':'[ ]';
+      txt+=`  ${done} ${st.no} ${st.t}`;
+      if(st.torque)txt+=`  · torque: ${st.torque}`;
+      txt+='\n';
+    });
+    txt+='\n';
+  });
+  txt+=`P5 · TEARDOWN INSPECTION\n`;
+  TEARDOWN.forEach((it,ti)=>{
+    const v=state.teardown[ti];
+    txt+=`  ${(v?v.cond.toUpperCase():'NOT GRADED').padEnd(12)} ${it.n}${v&&v.note?' — '+v.note:''}\n`;
+  });
+  txt+=`\nDISCREPANCIES: ${disc.length?'\n  - '+disc.join('\n  - '):'NONE — traveler clear for sign-off'}\n`;
+
+  const blob=new Blob([txt],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='DM119_traveler_record.txt';
+  a.click();
+}
+function resetAll(){
+  if(!confirm('Reset the entire traveler?'))return;
+  state.steps={};state.gates={};state.teardown={};
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('done','open'));
+  document.querySelectorAll('.gate').forEach(g=>g.classList.remove('checked'));
+  document.querySelectorAll('.cond').forEach(b=>b.setAttribute('aria-pressed','false'));
+  document.querySelectorAll('.insp-note').forEach(t=>t.value='');
+  document.getElementById('discBanner').className='disc-banner';
+  recompute();
+}
+/* ============================================================
+   SERVER / API LAYER
+   Set API_BASE to your deployed backend URL (from Render).
+   Leave it as "" to run fully offline — the app still works,
+   "Save to server" just tells you the API isn't configured.
+   ============================================================ */
+const API_BASE = ""; // e.g. "https://dm119-traveler-api.onrender.com"
+
+function buildPayload(){
+  let total=0,done=0,fodOpen=0;
+  DATA.forEach((ph,pi)=>ph.steps.forEach((st,si)=>{
+    total++; if(state.steps[`${pi}-${si}`])done++;
+    st.gates.forEach((g,gi)=>{ if(g.fod && !state.gates[`${pi}-${si}-${gi}`]) fodOpen++; });
+  }));
+  return {
+    technician: document.getElementById('techName').value || '',
+    team: document.querySelectorAll('.id-field input')[1].value || '',
+    traveler_date: document.getElementById('dateField').value || '',
+    steps_done: done, steps_total: total,
+    fod_clear: fodOpen===0,
+    discrepancies: gatherDiscrepancies(),
+    record: { steps: state.steps, gates: state.gates, teardown: state.teardown }
+  };
+}
+function msg(text,color){
+  const el=document.getElementById('serverMsg');
+  el.textContent=text; el.style.color=color||'#5a5746';
+}
+async function saveToServer(){
+  const payload=buildPayload();
+  if(!payload.technician.trim()){ msg('Enter a technician name before saving.', '#a02a1f'); return; }
+  if(!API_BASE){ msg('API not configured yet — set API_BASE to your backend URL. (Record still exports locally.)','#b7791f'); return; }
+  msg('Saving…');
+  try{
+    const r=await fetch(`${API_BASE}/api/travelers`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    if(!r.ok){ const e=await r.json().catch(()=>({})); throw new Error(e.error||r.status); }
+    const saved=await r.json();
+    msg(`Saved ✓  record id ${saved.id}`, '#2f6b34');
+  }catch(err){ msg('Save failed: '+err.message+'  (free servers can take ~30s to wake — try again)','#a02a1f'); }
+}
+async function openInstructor(){
+  const panel=document.getElementById('instructorPanel');
+  panel.style.display='block';
+  panel.scrollIntoView({behavior:'smooth'});
+  const list=document.getElementById('travelerList');
+  if(!API_BASE){ list.innerHTML='<p style="color:#b7791f">API not configured — set API_BASE to load saved travelers.</p>'; return; }
+  list.innerHTML='<p>Loading…</p>';
+  try{
+    const r=await fetch(`${API_BASE}/api/travelers`);
+    const rows=await r.json();
+    if(!rows.length){ list.innerHTML='<p style="color:#857f6a">No travelers saved yet.</p>'; return; }
+    list.innerHTML=rows.map(t=>`
+      <div class="insp-row">
+        <div class="insp-top">
+          <div class="insp-name">${t.technician||'—'} <small>(${t.team||'no team'})</small></div>
+          <div class="cond-set">
+            <span class="pill ${t.fod_clear?'fod-clear':'fod-open'}" style="margin:0"><b>${t.fod_clear?'CLEAR':'FOD'}</b></span>
+          </div>
+        </div>
+        <div style="font-family:'Spline Sans Mono',monospace;font-size:11.5px;color:#5a5746;margin-top:6px">
+          ${t.steps_done}/${t.steps_total} steps · ${t.discrepancy_count} discrepancy(s) · ${t.traveler_date||''}
+          · <span style="color:#857f6a">${new Date(t.created_at).toLocaleString()}</span>
+        </div>
+      </div>`).join('');
+  }catch(err){ list.innerHTML='<p style="color:#a02a1f">Could not reach API: '+err.message+'</p>'; }
+}
+function closeInstructor(){ document.getElementById('instructorPanel').style.display='none'; }
+
+/* prefill date */
+document.getElementById('dateField').value=new Date().toISOString().slice(0,10);
+recompute();
+</script>
+</body>
+</html>
